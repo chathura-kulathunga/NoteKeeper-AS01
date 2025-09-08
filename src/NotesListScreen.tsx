@@ -1,66 +1,112 @@
 import React, { useState } from "react";
-import { NavigationContainer } from "@react-navigation/native";
+import { NavigationContainer, useIsFocused } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Text, View, Button, FlatList, StyleSheet, TouchableOpacity, TextInput } from "react-native";
+import { ALERT_TYPE, AlertNotificationRoot, Toast } from "react-native-alert-notification";
+import * as Updates from 'expo-updates';
+
+const public_url = process.env.EXPO_PUBLIC_APP_PUBLIC_URL;
+
+type Note = {
+  id: number;
+  title: string;
+  description: string;
+  time: number;
+}
 
 export function NotesListScreen({ navigation, route }: any) {
-  const [notes, setNotes] = useState([
-    { id: "1", title: "Shopping List", description: "Buy milk, eggs, bread" },
-    { id: "2", title: "Study Plan", description: "Revise React Native basics" },
-  ]);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const searchNote = async () => {
+    try {
+      console.log("Fetching notes from server...");
+      const response = await fetch(public_url + '/NoteKeeper/NotesServlet');
+      if (response.ok) {
+        const json = await response.json();
+        setNotes(json.Notes as Note[]);
+      } 
+    } catch (error) {
+      console.error('Error fetching notes:', error);
+    }
+  };
 
-  // Handle new note from AddNoteScreen
+  const isFocused = useIsFocused();
+
   React.useEffect(() => {
-    if (route.params?.newNote) {
-      setNotes((prevNotes) => [
-        ...prevNotes,
-        { id: Date.now().toString(), ...route.params.newNote },
-      ]);
-    }
-    // Handle updated note from EditNoteScreen
-    if (route.params?.updatedNote) {
-      setNotes((prevNotes) =>
-        prevNotes.map((note) =>
-          note.id === route.params.updatedNote.id ? route.params.updatedNote : note
-        )
-      );
-    }
-  }, [route.params?.newNote, route.params?.updatedNote]);
+    searchNote();
+  }, [isFocused]);
 
-  // Delete note function
-  const deleteNote = (id: string) => {
-    setNotes((prevNotes) => prevNotes.filter((note) => note.id !== id));
+  const deleteNote = async (id: string) => {
+    try {
+      const response = await fetch(public_url + '/NoteKeeper/NotesServlet?id=' + id, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        const json = await response.json();
+        if (json.status) {
+          setNotes((prevNotes) => prevNotes.filter((note) => note.id !== Number(id)));
+
+          Toast.show({
+            type: ALERT_TYPE.SUCCESS,
+            title: 'Success',
+            textBody: 'Note deleted successfully',
+          });
+        } else {
+          Toast.show({
+            type: ALERT_TYPE.DANGER,
+            title: 'Warning',
+            textBody: json.message,
+          });
+        }
+      } else {
+        Toast.show({
+          type: ALERT_TYPE.DANGER,
+          title: 'Error',
+          textBody: 'Could not delete note. Please try again later.',
+        });
+      }
+    } catch (err) {
+      console.error('Delete error:', err);
+      Toast.show({
+        type: ALERT_TYPE.DANGER,
+        title: 'Error',
+        textBody: 'Something went wrong while deleting.',
+      });
+    }
   };
 
   return (
     <View style={styles.container}>
-      <FlatList
-        data={notes}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <View style={styles.noteCard}>
-            <Text style={styles.title}>{item.title}</Text>
-            <Text style={styles.description}>{item.description}</Text>
+      <AlertNotificationRoot>
+        <FlatList
+          data={notes}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={({ item }) => (
+            <View style={styles.noteCard}>
+              <Text style={styles.title}>{item.title}</Text>
+              <Text style={styles.description}>{item.description}</Text>
 
-            {/* Edit & Delete Buttons */}
-            <View style={{ flexDirection: "row", marginTop: 5 }}>
-              <Button
-                title="Edit"
-                onPress={() => navigation.navigate("AddNote", { note: item })}
-              />
-              <View style={{ width: 10 }} />
-              <Button title="Delete" color="red" onPress={() => deleteNote(item.id)} />
+              <View style={{ flexDirection: "row", marginTop: 5 }}>
+                <Button
+                  title="Edit"
+                  onPress={() => navigation.navigate("AddNote", { note: item })}
+                />
+                <View style={{ width: 10 }} />
+                <Button
+                  title="Delete" color="red"
+                  onPress={() => deleteNote(String(item.id))} />
+              </View>
             </View>
-          </View>
-        )}
-      />
+          )}
+        />
 
-      <TouchableOpacity
-        style={styles.addButton}
-        onPress={() => navigation.navigate("AddNote")}
-      >
-        <Text style={styles.addButtonText}>+</Text>
-      </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.addButton}
+          onPress={() => navigation.navigate("AddNote")}
+        >
+          <Text style={styles.addButtonText}>+</Text>
+        </TouchableOpacity>
+      </AlertNotificationRoot>
     </View>
   );
 }
