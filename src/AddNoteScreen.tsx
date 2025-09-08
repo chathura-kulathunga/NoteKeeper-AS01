@@ -11,10 +11,11 @@ export function AddNoteScreen({ navigation, route }: any) {
     const note = route.params?.note;
     const [title, setTitle] = useState(note ? note.title : "");
     const [description, setDescription] = useState(note ? note.description : "");
+    const [id, setId] = useState(note ? note.id : "null");
+
     const isFocused = useIsFocused();
-
     React.useEffect(() => {
-
+        
     }, [isFocused]);
 
     const saveNote = async () => {
@@ -22,22 +23,14 @@ export function AddNoteScreen({ navigation, route }: any) {
             alert("Please enter title and description!");
             return;
         }
-
-        if (note) {
-            // Updating existing note
-            navigation.navigate("NotesList", {
-                updatedNote: { id: note.id, title, description },
-            });
-        } else {
-            // Adding new note
             const nowMillis = new Date().getTime();
             const note = {
                 title: title,
                 description: description,
-                created: nowMillis
+                created: nowMillis,
+                id: id
             }
-
-            //AsyncStorage.setItem(nowMillis.toString(), JSON.stringify({ title, description }));
+            
             try {
                 const response = await fetch(public_url + '/NoteKeeper/NotesServlet', {
                     method: 'POST',
@@ -49,15 +42,13 @@ export function AddNoteScreen({ navigation, route }: any) {
                 if (response.ok) {
                     const json = await response.json();
                     if (json.status) {
-
                         Toast.show({
                             type: ALERT_TYPE.SUCCESS,
                             title: 'Success',
                             textBody: "Congrats! Account created succussfully",
                         });
-
+                        navigation.goBack()
                     } else {
-
                         Toast.show({
                             type: ALERT_TYPE.DANGER,
                             title: 'Warning',
@@ -65,7 +56,6 @@ export function AddNoteScreen({ navigation, route }: any) {
                         });
                     }
                 } else {
-
                     Toast.show({
                         type: ALERT_TYPE.DANGER,
                         title: 'Warning',
@@ -74,9 +64,7 @@ export function AddNoteScreen({ navigation, route }: any) {
                 }
             } catch (error) {
                 console.log('Error occurred while saving note:', error);
-            }
-
-        }
+            }        
     };
 
     return (
@@ -90,6 +78,7 @@ export function AddNoteScreen({ navigation, route }: any) {
                     value={title}
                     onChangeText={setTitle}
                 />
+
                 <TextInput
                     style={[styles.input, styles.textArea]}
                     placeholder="Description"
@@ -103,7 +92,6 @@ export function AddNoteScreen({ navigation, route }: any) {
                 </TouchableOpacity>
             </View>
         </AlertNotificationRoot>
-
     );
 }
 
